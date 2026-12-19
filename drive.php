@@ -5,7 +5,7 @@ function getAllFilesFromDrive() {
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['token'])) {
         return;
     }
-    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo']), htmlspecialchars($_REQUEST['token']))) {
+    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($_REQUEST['token'], ENT_COMPAT | ENT_HTML401))) {
         print_r(json_encode("Token expiry"));
         return;
     }
@@ -37,7 +37,7 @@ function getArticleDriveData() {
         echo 'fail retrieving parameters';
         return;
     }
-    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo']), htmlspecialchars($_REQUEST['token']))) {
+    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($_REQUEST['token'], ENT_COMPAT | ENT_HTML401))) {
         print_r(json_encode("Token expiry"));
         return;
     }
