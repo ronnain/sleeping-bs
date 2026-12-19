@@ -10,7 +10,7 @@ header('Access-Control-Allow-Methods: POST,GET,OPTIONS');
 header('Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept');
 
 if(isset($_REQUEST['method'])) {
-    $method = htmlspecialchars($_REQUEST['method']);
+    $method = htmlspecialchars($_REQUEST['method'], ENT_COMPAT | ENT_HTML401);
     switch ($method) {
         case "createContact":
             handleContactCreation();

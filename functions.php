@@ -45,7 +45,7 @@ function handleContactCreation() {
     }
     $referer = property_exists($data, 'referer') ? $data->referer : $_SERVER['HTTP_REFERER'];
     $browser = getBrowser();
-    $unsubcribeKey = Contact::createContact(htmlspecialchars($data->firstName), htmlspecialchars($data->mail), $referer, $browser);
+    $unsubcribeKey = Contact::createContact(htmlspecialchars($data->firstName, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->mail, ENT_COMPAT | ENT_HTML401), $referer, $browser);
     Mail::sendBonus($data->firstName, $data->mail, $unsubcribeKey);
     Mail::sendSubNotification($data->firstName, $data->mail, $referer, $browser);
 }
@@ -62,8 +62,8 @@ function storeContactProblem() {
 
     $mail = isset($data->mail) ? $data->mail : null;
 
-    $success = Contact::createContactProblem(htmlspecialchars($mail), htmlspecialchars($data->message));
-    Mail::sendContactProblem(htmlspecialchars($mail), htmlspecialchars($data->message));
+    $success = Contact::createContactProblem(htmlspecialchars($mail, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->message, ENT_COMPAT | ENT_HTML401));
+    Mail::sendContactProblem(htmlspecialchars($mail, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->message, ENT_COMPAT | ENT_HTML401));
     echo json_encode($success);
 }
 
@@ -77,7 +77,7 @@ function handleUnsubscribe() {
             echo "{ 'fail': true }";
         return;
     }
-    $unsubscribeKey = htmlspecialchars($data->key);
+    $unsubscribeKey = htmlspecialchars($data->key, ENT_COMPAT | ENT_HTML401);
     Contact::unsubscribeContact($unsubscribeKey);
     echo '{ "success": true }';
 }
@@ -105,7 +105,7 @@ function handleAddComment() {
     }
     $mainCommentId = property_exists($data, 'mainCommentId') ? $data->mainCommentId : null;
 
-    addComment($data->firstName, htmlspecialchars($data->comment), $data->articleId, $mainCommentId);
+    addComment($data->firstName, htmlspecialchars($data->comment, ENT_COMPAT | ENT_HTML401), $data->articleId, $mainCommentId);
     Mail::sendCommentNotification($data->firstName);
 }
 
@@ -118,7 +118,7 @@ function handleGetArticleByName() {
         echo 'fail retrieving parameters';
         return;
     }
-    getArticleByName(htmlspecialchars($_REQUEST['articleName']));
+    getArticleByName(htmlspecialchars($_REQUEST['articleName'], ENT_COMPAT | ENT_HTML401));
 }
 
 function handleGetOrtherArticles() {
@@ -131,7 +131,7 @@ function handleGetOrtherArticles() {
     if ($category === 'all') {
         $category = 'other';
     }
-    getOrtherArticles(htmlspecialchars($_REQUEST['articleName']), htmlspecialchars($category));
+    getOrtherArticles(htmlspecialchars($_REQUEST['articleName'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($category, ENT_COMPAT | ENT_HTML401));
 }
 
 function handleMailToAll() {
@@ -148,7 +148,7 @@ function handleMailToAll() {
         return null;
     }
 
-    if(!checkUserToken(htmlspecialchars($data->pseudo), htmlspecialchars($data->token))) {
+    if(!checkUserToken(htmlspecialchars($data->pseudo, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->token, ENT_COMPAT | ENT_HTML401))) {
         echo 'Token expiry';
         return;
     }
@@ -180,7 +180,7 @@ function handleGetAllMails() {
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['token'])) {
         return;
     }
-    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo']), htmlspecialchars($_REQUEST['token']))) {
+    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($_REQUEST['token'], ENT_COMPAT | ENT_HTML401))) {
         print_r(json_encode("Token expiry"));
         return;
     }
@@ -193,8 +193,8 @@ function handleLogin(){
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['password'])) {
         return;
     }
-    $password = md5(PREFIX_SALT.htmlspecialchars($_REQUEST['password']).SUFFIX_SALT);
-    $token = userLogin(htmlspecialchars($_REQUEST['pseudo']),  $password);
+    $password = md5(PREFIX_SALT.htmlspecialchars($_REQUEST['password'], ENT_COMPAT | ENT_HTML401).SUFFIX_SALT);
+    $token = userLogin(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401),  $password);
     print_r(json_encode($token));
 }
 
@@ -212,7 +212,7 @@ function addNewArticle() {
         return null;
     }
 
-    if(!checkUserToken(htmlspecialchars($data->pseudo), htmlspecialchars($data->token))) {
+    if(!checkUserToken(htmlspecialchars($data->pseudo, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->token, ENT_COMPAT | ENT_HTML401))) {
         echo 'Token expiry';
         return;
     }
@@ -281,7 +281,7 @@ function updateArticle() {
         return null;
     }
 
-    if(!checkUserToken(htmlspecialchars($data->pseudo), htmlspecialchars($data->token))) {
+    if(!checkUserToken(htmlspecialchars($data->pseudo, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->token, ENT_COMPAT | ENT_HTML401))) {
         echo 'Token expiry';
         return;
     }
@@ -360,7 +360,7 @@ function retryImgUpload() {
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['token'])) {
         return;
     }
-    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo']), htmlspecialchars($_REQUEST['token']))) {
+    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($_REQUEST['token'], ENT_COMPAT | ENT_HTML401))) {
         print_r(json_encode("Token expiry"));
         return;
     }
@@ -395,7 +395,7 @@ function sendMessage() {
         return;
     }
 
-    $message = htmlspecialchars($data->message);
+    $message = htmlspecialchars($data->message, ENT_COMPAT | ENT_HTML401);
     $message = preg_replace('/\\n/', '<br/>', $message);
 
     $return->isSend = Mail::sendMailMessage($data->firstName, $data->email, $message);

@@ -12,8 +12,8 @@ function getComments($articleId) {
         //$comment = setComment($donnees['id'], $donnees['firstName'], $donnees['comment'], $donnees['date'], $donnees['articleId'], $donnees['mainCommentId']);
         $comment = new Comment();
         $comment->id = $donnees['id'];
-        $comment->firstName = htmlspecialchars($donnees['firstName']);
-        $comment->comment = htmlspecialchars($donnees['comment']);
+        $comment->firstName = htmlspecialchars($donnees['firstName'], ENT_COMPAT | ENT_HTML401);
+        $comment->comment = htmlspecialchars($donnees['comment'], ENT_COMPAT | ENT_HTML401);
         $comment->date = $donnees['date'];
         $comment->articleId = $donnees['articleId'];
         $comment->mainCommentId = $donnees['mainCommentId'];
@@ -27,8 +27,8 @@ function getComments($articleId) {
             }
             $replyComment = new Comment();
             $replyComment->id = $data['id'];
-            $replyComment->firstName = htmlspecialchars($data['firstName']);
-            $replyComment->comment = htmlspecialchars($data['comment']);
+            $replyComment->firstName = htmlspecialchars($data['firstName'], ENT_COMPAT | ENT_HTML401);
+            $replyComment->comment = htmlspecialchars($data['comment'], ENT_COMPAT | ENT_HTML401);
             $replyComment->date = $data['date'];
             $replyComment->articleId = $data['articleId'];
             $replyComment->mainCommentId = $data['mainCommentId'];
