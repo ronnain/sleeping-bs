@@ -9,6 +9,19 @@ use Mail\Mail;
 use Contact\Contact;
 use Mail\NewsLetterCampaign;
 
+/**
+ * Nom d'article autorisé dans les chemins d'écriture (articles/, img/) : slug simple, sans « / » ni « . ».
+ */
+function isValidArticleName($articleName) {
+    return is_string($articleName) && preg_match('/^[a-z0-9][a-z0-9_-]{0,100}$/D', $articleName) === 1;
+}
+
+function rejectInvalidArticleName() {
+    http_response_code(400);
+    echo 'invalid articleName';
+    exit;
+}
+
 function getBrowser()
 {
   $user_agent = $_SERVER['HTTP_USER_AGENT'];
@@ -38,16 +51,25 @@ function handleContactCreation() {
     $json = file_get_contents('php://input');
     // Converts it into a PHP object
     $data = json_decode($json);
-    if (!property_exists($data, 'firstName') ||
+    if (!is_object($data) ||
+        !property_exists($data, 'firstName') ||
         !property_exists($data, 'mail')) {
         echo 'fail retrieving parameters';
         return null;
     }
-    $referer = property_exists($data, 'referer') ? $data->referer : $_SERVER['HTTP_REFERER'];
+    $firstName = mb_substr((string)$data->firstName, 0, 60, 'UTF-8');
+    $mail = (string)$data->mail;
+    if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        echo 'invalid mail';
+        return null;
+    }
+    $referer = property_exists($data, 'referer') ? (string)$data->referer : ($_SERVER['HTTP_REFERER'] ?? '');
     $browser = getBrowser();
-    $unsubcribeKey = Contact::createContact(htmlspecialchars($data->firstName, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->mail, ENT_COMPAT | ENT_HTML401), $referer, $browser);
-    Mail::sendBonus($data->firstName, $data->mail, $unsubcribeKey);
-    Mail::sendSubNotification($data->firstName, $data->mail, $referer, $browser);
+    $unsubcribeKey = Contact::createContact(htmlspecialchars($firstName, ENT_COMPAT | ENT_HTML401), htmlspecialchars($mail, ENT_COMPAT | ENT_HTML401), $referer, $browser);
+    // Valeurs brutes : l'échappement HTML est fait dans Mail.php, au moment de les injecter dans un e-mail
+    Mail::sendBonus($firstName, $mail, $unsubcribeKey);
+    Mail::sendSubNotification($firstName, $mail, $referer, $browser);
 }
 
 function storeContactProblem() {
@@ -55,15 +77,23 @@ function storeContactProblem() {
     $json = file_get_contents('php://input');
     // Converts it into a PHP object
     $data = json_decode($json);
-    if (!property_exists($data, 'message')) {
+    if (!is_object($data) || !property_exists($data, 'message')) {
         echo json_encode('fail retrieving parameters');
         return null;
     }
 
-    $mail = isset($data->mail) ? $data->mail : null;
+    // L'e-mail est facultatif, mais s'il est fourni il doit être valide
+    $mail = isset($data->mail) ? (string)$data->mail : '';
+    if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        echo json_encode('invalid mail');
+        return null;
+    }
+    $message = (string)$data->message;
 
-    $success = Contact::createContactProblem(htmlspecialchars($mail, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->message, ENT_COMPAT | ENT_HTML401));
-    Mail::sendContactProblem(htmlspecialchars($mail, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->message, ENT_COMPAT | ENT_HTML401));
+    $success = Contact::createContactProblem(htmlspecialchars($mail, ENT_COMPAT | ENT_HTML401), htmlspecialchars($message, ENT_COMPAT | ENT_HTML401));
+    // Valeurs brutes : l'échappement HTML est fait dans Mail.php
+    Mail::sendContactProblem($mail, $message);
     echo json_encode($success);
 }
 
@@ -114,15 +144,16 @@ function handleGetArticles() {
 }
 
 function handleGetArticleByName() {
-    if (!isset($_REQUEST['articleName'])) {
+    if (!isset($_REQUEST['articleName']) || !is_string($_REQUEST['articleName'])) {
         echo 'fail retrieving parameters';
         return;
     }
-    getArticleByName(htmlspecialchars($_REQUEST['articleName'], ENT_COMPAT | ENT_HTML401));
+    getArticleByName($_REQUEST['articleName']);
 }
 
 function handleGetOrtherArticles() {
-    if (!isset($_REQUEST['articleName']) || !isset($_REQUEST['category'])) {
+    if (!isset($_REQUEST['articleName']) || !isset($_REQUEST['category'])
+        || !is_string($_REQUEST['articleName']) || !is_string($_REQUEST['category'])) {
         echo 'fail retrieving parameters';
         return;
     }
@@ -131,7 +162,7 @@ function handleGetOrtherArticles() {
     if ($category === 'all') {
         $category = 'other';
     }
-    getOrtherArticles(htmlspecialchars($_REQUEST['articleName'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($category, ENT_COMPAT | ENT_HTML401));
+    getOrtherArticles($_REQUEST['articleName'], $category);
 }
 
 function handleMailToAll() {
@@ -148,7 +179,7 @@ function handleMailToAll() {
         return null;
     }
 
-    if(!checkUserToken(htmlspecialchars($data->pseudo, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->token, ENT_COMPAT | ENT_HTML401))) {
+    if(!checkUserToken($data->pseudo, $data->token)) {
         echo 'Token expiry';
         return;
     }
@@ -180,7 +211,7 @@ function handleGetAllMails() {
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['token'])) {
         return;
     }
-    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($_REQUEST['token'], ENT_COMPAT | ENT_HTML401))) {
+    if(!checkUserToken($_REQUEST['pseudo'], $_REQUEST['token'])) {
         print_r(json_encode("Token expiry"));
         return;
     }
@@ -193,8 +224,11 @@ function handleLogin(){
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['password'])) {
         return;
     }
+    // Le htmlspecialchars reste UNIQUEMENT dans le calcul du hachage : les mots de passe existants
+    // ont été hachés sous cette forme (un mot de passe contenant & < > " changerait de hash sinon).
+    // Le pseudo, lui, va tel quel à la requête préparée.
     $password = md5(PREFIX_SALT.htmlspecialchars($_REQUEST['password'], ENT_COMPAT | ENT_HTML401).SUFFIX_SALT);
-    $token = userLogin(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401),  $password);
+    $token = userLogin($_REQUEST['pseudo'], $password);
     print_r(json_encode($token));
 }
 
@@ -212,7 +246,7 @@ function addNewArticle() {
         return null;
     }
 
-    if(!checkUserToken(htmlspecialchars($data->pseudo, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->token, ENT_COMPAT | ENT_HTML401))) {
+    if(!checkUserToken($data->pseudo, $data->token)) {
         echo 'Token expiry';
         return;
     }
@@ -226,6 +260,10 @@ function addNewArticle() {
         !property_exists($article, 'description') ||
         !property_exists($article, 'metaDesc')){
         echo 'fail retrieving article parameters';
+        return;
+    }
+    if (!isValidArticleName($article->articleName)) {
+        rejectInvalidArticleName();
     }
 
     newArticleFile($article->articleName, $data->articleText);
@@ -234,6 +272,9 @@ function addNewArticle() {
 }
 
 function newArticleFile($articleName, $content) {
+    if (!isValidArticleName($articleName)) {
+        rejectInvalidArticleName();
+    }
     $articlePath = "articles/" . $articleName . '.html';
     file_put_contents($articlePath, $content, LOCK_EX);
 }
@@ -281,7 +322,7 @@ function updateArticle() {
         return null;
     }
 
-    if(!checkUserToken(htmlspecialchars($data->pseudo, ENT_COMPAT | ENT_HTML401), htmlspecialchars($data->token, ENT_COMPAT | ENT_HTML401))) {
+    if(!checkUserToken($data->pseudo, $data->token)) {
         echo 'Token expiry';
         return;
     }
@@ -291,6 +332,9 @@ function updateArticle() {
     if (!property_exists($article, 'articleName')){
         echo 'fail retrieving article parameters';
         return;
+    }
+    if (!isValidArticleName($article->articleName)) {
+        rejectInvalidArticleName();
     }
 
     $response = new stdClass();
@@ -360,7 +404,7 @@ function retryImgUpload() {
     if(!isset($_REQUEST['pseudo']) || !isset($_REQUEST['token'])) {
         return;
     }
-    if(!checkUserToken(htmlspecialchars($_REQUEST['pseudo'], ENT_COMPAT | ENT_HTML401), htmlspecialchars($_REQUEST['token'], ENT_COMPAT | ENT_HTML401))) {
+    if(!checkUserToken($_REQUEST['pseudo'], $_REQUEST['token'])) {
         print_r(json_encode("Token expiry"));
         return;
     }
@@ -372,6 +416,9 @@ function retryImgUpload() {
     $response = new stdClass();
 
     $articleName = $_REQUEST['articleName'];
+    if (!isValidArticleName($articleName)) {
+        rejectInvalidArticleName();
+    }
     $articleDataConfig = getArticleConfigDataByName($articleName);
     $listImg = $articleDataConfig->articleConfig['img'];
     createArticleImg($listImg, $articleName, $response);
@@ -394,8 +441,15 @@ function sendMessage() {
         echo json_encode($return);
         return;
     }
+    if (!filter_var((string)$data->email, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        $return->error = 'invalid mail';
+        echo json_encode($return);
+        return;
+    }
+    $data->firstName = mb_substr((string)$data->firstName, 0, 60, 'UTF-8');
 
-    $message = htmlspecialchars($data->message, ENT_COMPAT | ENT_HTML401);
+    $message = htmlspecialchars((string)$data->message, ENT_COMPAT | ENT_HTML401);
     $message = preg_replace('/\\n/', '<br/>', $message);
 
     $return->isSend = Mail::sendMailMessage($data->firstName, $data->email, $message);

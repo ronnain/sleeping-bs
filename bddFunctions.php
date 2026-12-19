@@ -6,7 +6,10 @@ function getComments($articleId) {
     $comments = array();
     $bdd = connect();
 
-    $response = $bdd->query("SELECT * FROM `comments` WHERE `mainCommentId` IS NULL AND `articleId` = $articleId ORDER BY `date`") or die( print_r($bdd->errorinfo()));
+    $response = $bdd->prepare('SELECT * FROM `comments` WHERE `mainCommentId` IS NULL AND `articleId` = :articleId ORDER BY `date`');
+    if (!$response || !$response->execute(array('articleId' => (int)$articleId))) {
+        sqlFail($bdd, $response);
+    }
 
     while ($donnees = $response->fetch()){
         //$comment = setComment($donnees['id'], $donnees['firstName'], $donnees['comment'], $donnees['date'], $donnees['articleId'], $donnees['mainCommentId']);
@@ -19,7 +22,10 @@ function getComments($articleId) {
         $comment->mainCommentId = $donnees['mainCommentId'];
 
         // Search for comments replies
-        $searchReplies = $bdd->query("SELECT * FROM `comments` WHERE `mainCommentId` = $comment->id ORDER BY `date`" ) or die( print_r($bdd->errorinfo()));
+        $searchReplies = $bdd->prepare('SELECT * FROM `comments` WHERE `mainCommentId` = :mainCommentId ORDER BY `date`');
+        if (!$searchReplies || !$searchReplies->execute(array('mainCommentId' => (int)$comment->id))) {
+            sqlFail($bdd, $searchReplies);
+        }
 
         while ($data = $searchReplies->fetch()){
             if (!is_array($comment->repliesComment)) {
@@ -98,8 +104,8 @@ function getArticleByName($articleName) {
     $bdd = connect();
 
 
-    $sth = $bdd->prepare("SELECT * FROM `article` WHERE `articleName` LIKE '$articleName'");
-    $sth->execute();
+    $sth = $bdd->prepare('SELECT * FROM `article` WHERE `articleName` = :articleName');
+    $sth->execute(array('articleName' => $articleName));
     if ($article = $sth->fetch(PDO::FETCH_ASSOC)) {
         // Second param display the accents
         echo json_encode($article, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -112,8 +118,8 @@ function getOrtherArticles($articleName, $category) {
     $bdd = connect();
 
 
-    $sth = $bdd->prepare("SELECT * FROM `article` WHERE `articleName` NOT LIKE '$articleName' AND FIND_IN_SET('$category',`categories`)>0 ORDER BY `id` DESC LIMIT 4");
-    $sth->execute();
+    $sth = $bdd->prepare('SELECT * FROM `article` WHERE `articleName` <> :articleName AND FIND_IN_SET(:category, `categories`) > 0 ORDER BY `id` DESC LIMIT 4');
+    $sth->execute(array('articleName' => $articleName, 'category' => $category));
     $articlesArray = array();
 
     while ($article = $sth->fetch(PDO::FETCH_ASSOC)) {
@@ -128,11 +134,16 @@ function getOrtherArticles($articleName, $category) {
 }
 
 function userLogin($pseudo, $password) {
+    if (!is_string($pseudo) || !is_string($password)) {
+        return 'User not found';
+    }
     $bdd = connect();
 
     // Check user account
-    $response = $bdd->query("SELECT * FROM `user` WHERE `pseudo` LIKE '$pseudo' AND `password` LIKE '$password'")
-                     or die( print_r($bdd->errorinfo()));
+    $response = $bdd->prepare('SELECT * FROM `user` WHERE `pseudo` = :pseudo AND `password` = :password');
+    if (!$response || !$response->execute(array('pseudo' => $pseudo, 'password' => $password))) {
+        sqlFail($bdd, $response);
+    }
     // if the user not exist, return
     if (!$data = $response->fetch()){
         return 'User not found';
@@ -155,11 +166,16 @@ function userLogin($pseudo, $password) {
 }
 
 function checkUserToken($pseudo, $token) {
+    if (!is_string($pseudo) || !is_string($token)) {
+        return false;
+    }
     $bdd = connect();
 
     // Check user account
-    $response = $bdd->query("SELECT * FROM `user` WHERE `pseudo` LIKE '$pseudo' AND `token` LIKE '$token' AND `expiryDate` >= NOW()")
-                     or die( print_r($bdd->errorinfo()));
+    $response = $bdd->prepare('SELECT * FROM `user` WHERE `pseudo` = :pseudo AND `token` = :token AND `expiryDate` >= NOW()');
+    if (!$response || !$response->execute(array('pseudo' => $pseudo, 'token' => $token))) {
+        sqlFail($bdd, $response);
+    }
 
     // if the user not exist, return
     if (!$data = $response->fetch()){
@@ -223,16 +239,16 @@ function getArticleConfigDataByName($articleName) {
 
 
     // Get article
-    $sth = $bdd->prepare("SELECT * FROM `article` WHERE `articleName` LIKE '$articleName'");
-    $sth->execute();
+    $sth = $bdd->prepare('SELECT * FROM `article` WHERE `articleName` = :articleName');
+    $sth->execute(array('articleName' => $articleName));
     $article = $sth->fetch(PDO::FETCH_ASSOC);
 
     $articleConfig = '';
     // Get article config
     if($article){
         $articleId = $article['id'];
-        $sth = $bdd->prepare("SELECT * FROM `articleconfig` WHERE `idArticle` = $articleId");
-        $sth->execute();
+        $sth = $bdd->prepare('SELECT * FROM `articleconfig` WHERE `idArticle` = :idArticle');
+        $sth->execute(array('idArticle' => (int)$articleId));
         $articleConfig = $sth->fetch(PDO::FETCH_ASSOC);
         if(!$articleConfig) {
             $articleConfig = '';
@@ -261,8 +277,10 @@ function updateArticleTable($article){
 function checkArticleExists($articleName){
     $bdd = connect();
 
-    $response = $bdd->query("SELECT `id` FROM `article` WHERE `articleName` LIKE '$articleName'")
-    or die( print_r($bdd->errorinfo()));
+    $response = $bdd->prepare('SELECT `id` FROM `article` WHERE `articleName` = :articleName');
+    if (!$response || !$response->execute(array('articleName' => $articleName))) {
+        sqlFail($bdd, $response);
+    }
     // if the user not exist, return
     $data = $response->fetch();
     $bdd = null;
@@ -272,8 +290,10 @@ function checkArticleExists($articleName){
 function checkArticleConfigExists($articleId){
     $bdd = connect();
 
-    $response = $bdd->query("SELECT `id` FROM `articleconfig` WHERE `idArticle` = $articleId")
-    or die( print_r($bdd->errorinfo()));
+    $response = $bdd->prepare('SELECT `id` FROM `articleconfig` WHERE `idArticle` = :idArticle');
+    if (!$response || !$response->execute(array('idArticle' => (int)$articleId))) {
+        sqlFail($bdd, $response);
+    }
     // if the user not exist, return
     $data = $response->fetch();
     $bdd = null;
