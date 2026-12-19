@@ -11,11 +11,25 @@ function connect(){
     }
     catch (Exception $e)
     {
-        die('Erreur : ' . $e->getMessage());
+        // Ne jamais renvoyer le message au navigateur (il peut contenir l'hôte ou l'utilisateur de la base)
+        error_log('connect() : ' . $e->getMessage());
+        http_response_code(500);
+        exit;
     }
     if (!$bdd) {
         echo 'Echec de la connexion avec la base de données';
         die;
     }
     return $bdd;
+}
+
+/**
+ * Échec d'une requête SQL : on journalise côté serveur et on répond 500 sans aucun détail.
+ * $statement : l'objet PDOStatement (ou false si prepare() a échoué), $bdd : la connexion.
+ */
+function sqlFail($bdd, $statement = null) {
+    $info = ($statement instanceof PDOStatement) ? $statement->errorInfo() : $bdd->errorInfo();
+    error_log('Erreur SQL : ' . json_encode($info));
+    http_response_code(500);
+    exit;
 }

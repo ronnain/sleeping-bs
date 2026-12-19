@@ -85,7 +85,7 @@ class Contact {
     static function getContactByMail(string $mail) {
         $bdd = connect();
 
-        $req = $bdd->prepare('SELECT `id`  FROM `contact` WHERE `mail` LIKE :mail');
+        $req = $bdd->prepare('SELECT `id`  FROM `contact` WHERE `mail` = :mail');
         $req->execute(array(
             'mail' => $mail
             ));

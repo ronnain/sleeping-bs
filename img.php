@@ -93,6 +93,10 @@
     }
 
     function createArticleImg($imgPropertiesList, $articleName, $response) {
+        // Le nom sert à construire des chemins d'écriture (img/<nom>/...) : slug strict uniquement
+        if (!isValidArticleName($articleName)) {
+            rejectInvalidArticleName();
+        }
         // Set the different size
 
         $artcilesImgWidthList = array(

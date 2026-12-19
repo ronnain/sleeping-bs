@@ -16,6 +16,13 @@ require_once 'template/SubscriptionTemplate.php';
 
 class Mail {
 
+    /**
+     * Échappe une valeur fournie par un visiteur avant de l'injecter dans le corps HTML ou le sujet d'un e-mail.
+     */
+    static function esc($value) {
+        return htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
     static function setHeadermail($mail) {
         global $mailHost, $mailPort, $mailAdressServer, $mailPassWord;
 
@@ -65,11 +72,11 @@ class Mail {
             $mail->addAttachment('./bonus/Guide_du_bon_dormeur.pdf');
 
             //Set the subject line
-            $mail->Subject = "Bienvenue $firstName - Guide du Bon Dormeur";
+            $mail->Subject = "Bienvenue " . self::esc($firstName) . " - Guide du Bon Dormeur";
             //Read an HTML message body from an external file, convert referenced images to embedded,
             //convert HTML into a basic plain-text alternative body
 
-            $messageHTML =  'Bonjour '.$firstName.',<br/>
+            $messageHTML =  'Bonjour '.self::esc($firstName).',<br/>
             <br/>
             Merci pour ton inscription.<br/>
             <br/>
@@ -129,10 +136,10 @@ class Mail {
         $mail->CharSet = 'UTF-8';
         //Set the subject line
 
-        $mail->Subject = "New sub : $firstName";
-        $mail->Body = "You receive a new sub from ". $firstName.": ".$email.".<br/><br>
-        From the page : ". $referer ."<br/><br/>
-        Browser : ". $browser . "<br/><br/>
+        $mail->Subject = "New sub : " . self::esc($firstName);
+        $mail->Body = "You receive a new sub from ". self::esc($firstName).": ".self::esc($email).".<br/><br>
+        From the page : ". self::esc($referer) ."<br/><br/>
+        Browser : ". self::esc($browser) . "<br/><br/>
         Putain continue comme ça! Tu gères ! :D";
 
         $mail->AltBody = "You receive a new sub from $firstName ($email).\n
@@ -163,13 +170,16 @@ class Mail {
         //Set the subject line
 
         $mail->Subject = "New problem";
-        $mail->Body = "You receive a new problem from : ".$email.".<br/><br>".
-                            $message;
+        $mail->Body = "You receive a new problem from : ".self::esc($email).".<br/><br>".
+                            self::esc($message);
 
         $mail->AltBody = "You receive a new problem from : ".$email.".\n\n".
                             $message;
 
-        $mail->addReplyTo($email);
+        // L'e-mail du visiteur est facultatif : addReplyTo('') lèverait une exception
+        if ($email !== '') {
+            $mail->addReplyTo($email);
+        }
         $mail->addAddress('romain.geffrault+contactproblem@gmail.com', 'Romain');
 
         try {
@@ -192,13 +202,13 @@ class Mail {
         $mail->CharSet = 'UTF-8';
         //Set the subject line
 
-        $mail->Subject = "New comment : $firstName";
-        $mail->Body = "You receive a new comment from ". $firstName.".<br/><br>
-        From the page :". $_SERVER['HTTP_REFERER'].".<br/><br/>
+        $mail->Subject = "New comment : " . self::esc($firstName);
+        $mail->Body = "You receive a new comment from ". self::esc($firstName).".<br/><br>
+        From the page :". self::esc($_SERVER['HTTP_REFERER'] ?? '').".<br/><br/>
         C'est bon signe mon gars !";
 
         $mail->AltBody = "You receive a new comment from". $firstName.".\n\n
-        From the page :". $_SERVER['HTTP_REFERER'].".\n\n
+        From the page :". ($_SERVER['HTTP_REFERER'] ?? '').".\n\n
         C'est bon signe mon gars !";
 
         $mail->addAddress('romain.geffrault+sub@gmail.com', 'Romain');
@@ -223,7 +233,7 @@ class Mail {
         $mail->CharSet = 'UTF-8';
         //Set the subject line
 
-        $mail->Subject = "New message from : $firstName $email";
+        $mail->Subject = "New message from : " . self::esc($firstName) . " " . self::esc($email);
         $mail->Body = $message;
         $mail->AltBody = $message;
 
